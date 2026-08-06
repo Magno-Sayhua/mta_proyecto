@@ -6,7 +6,7 @@ import jwt from 'jsonwebtoken';
 import { eq } from 'drizzle-orm';
 
 // 1. Crear usuario (ahora con contraseña encriptada)
-export const createUser = async (req: Request, res: Response) => {
+export const registerUser = async (req: Request, res: Response) => {
   try {
     const { name, email, password } = req.body;
 
@@ -44,12 +44,12 @@ export const loginUser = async (req: Request, res: Response) => {
 
     // Generar el token JWT (válido por 1 hora)
     const token = jwt.sign(
-      { id: user.id, email: user.email },
-      process.env.JWT_SECRET || 'secret',
-      { expiresIn: '1h' }
-    );
+  { id: user.id, email: user.email, role: user.role },
+  'mi_clave_secreta',
+  { expiresIn: '1h' }
+  );
 
-    res.json({ message: 'Login exitoso', token, user: { id: user.id, name: user.name, email: user.email } });
+    res.json({ token, role: user.role, name: user.name });
   } catch (error) {
     res.status(500).json({ error: 'Error en el servidor durante el login' });
   }

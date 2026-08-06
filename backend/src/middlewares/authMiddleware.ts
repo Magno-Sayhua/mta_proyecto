@@ -1,25 +1,38 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 
-// Extendemos la interfaz Request para poder guardar los datos del usuario autenticado
-export interface AuthRequest extends Request {
-  user?: any;
+interface TokenPayload {
+  id: number;
+  email: string;
+  role: string;
 }
 
-export const authenticateToken = (req: AuthRequest, res: Response, next: NextFunction) => {
+// Extendemos la interfaz Request para adjuntar el usuario
+export interface AuthenticatedRequest extends Request {
+  user?: TokenPayload;
+}
+
+export const verifyToken = (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
   const authHeader = req.headers['authorization'];
-  // El token suele venir con el formato: "Bearer <TOKEN>"
   const token = authHeader && authHeader.split(' ')[1];
 
   if (!token) {
-    return res.status(401).json({ error: 'Acceso denegado: No se proporcionó un token' });
+    return res.status(401).json({ error: 'Acceso denegado: Token no proporcionado' });
   }
 
   try {
-    const verified = jwt.verify(token, process.env.JWT_SECRET || 'secret');
-    req.user = verified;
-    next(); // Pasa al siguiente controlador
+    const verified = jwt.verify(token, 'mi_clave_secreta') as TokenPayload;
+    req.user = verified; // Guardamos los datos del token en la petición
+    next();
   } catch (error) {
     res.status(403).json({ error: 'Token inválido o expirado' });
   }
+};
+
+// 🛡️ Middleware para verificar si es Admin
+export const requireAdmin = (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+  if (req.user?.role !== 'admin') {
+    return res.status(403).json({ error: 'Acceso denegado: Requiere permisos de Administrador' });
+  }
+  next();
 };

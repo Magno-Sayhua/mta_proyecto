@@ -1,14 +1,14 @@
 import { Router } from 'express';
-import { createUser, loginUser, getUsers, deleteUser } from '../controllers/userController.js';
-import { authenticateToken } from '../middlewares/authMiddleware.js'; // <--- Importamos el middleware
+import { getUsers, registerUser, loginUser, deleteUser } from '../controllers/userController';
+import { verifyToken, requireAdmin } from '../middlewares/authMiddleware';
 
 const router = Router();
 
 router.get('/', getUsers);
-router.post('/', createUser);
+router.post('/', registerUser);
 router.post('/login', loginUser);
 
-// Protegemos la ruta DELETE para que requiera estar autenticado
-router.delete('/:id', authenticateToken, deleteUser); 
+// 🔒 Esta ruta AHORA requiere Token Y además ser Admin:
+router.delete('/:id', verifyToken, requireAdmin, deleteUser);
 
 export default router;

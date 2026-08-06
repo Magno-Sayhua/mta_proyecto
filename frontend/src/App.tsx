@@ -1,14 +1,16 @@
-import { useState, useEffect, FormEvent } from 'react';
+import { useState, useEffect, type FormEvent } from 'react';
 
 interface User {
   id: number;
   name: string;
   email: string;
 }
+// Movemos API_URL fuera del componente para que no sea una dependencia reactiva
+const API_URL = 'http://localhost:4000/api/users';
 
 function App() {
   const [users, setUsers] = useState<User[]>([]);
-  
+
   // Campos para Registro / Crear Usuario
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -17,32 +19,37 @@ function App() {
   // Campos para Login
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
-  
-  // Estado para guardar el token JWT
-  const [token, setToken] = useState<string | null>(
-    localStorage.getItem('token')
-  );
 
-  const API_URL = 'http://localhost:4000/api/users';
+  // Estado para guardar el token JWT y el rol
+  const [token, setToken] = useState<string | null>(localStorage.getItem('token'));
+  const [userRole, setUserRole] = useState<string | null>(localStorage.getItem('role'));
 
-  // Obtener la lista de usuarios
-  const fetchUsers = async () => {
-    try {
-      const res = await fetch(API_URL);
-      const data = await res.json();
-      if (Array.isArray(data)) {
-        setUsers(data);
-      }
-    } catch (error) {
-      console.error('Error al obtener usuarios:', error);
-    }
-  };
-
+ // Cargar usuarios al montar el componente
   useEffect(() => {
-    fetchUsers();
+    const getUsers = async () => {
+      try {
+        const res = await fetch(API_URL);
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          setUsers(data);
+        }
+      } catch (error) {
+        console.error('Error al obtener usuarios:', error);
+      }
+    };
+
+    getUsers();
   }, []);
 
-  // Handler para Registrar/Crear Usuario
+  // Función para recargar la lista cuando registras o eliminas
+  const fetchUsers = () => {
+    fetch(API_URL)
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data)) setUsers(data);
+      })
+      .catch((error) => console.error('Error:', error));
+  };
   const handleRegister = async (e: FormEvent) => {
     e.preventDefault();
     try {
@@ -81,7 +88,12 @@ function App() {
       if (res.ok) {
         alert('¡Inicio de sesión exitoso!');
         setToken(data.token);
-        localStorage.setItem('token', data.token); // Guardamos token en localStorage
+        localStorage.setItem('token', data.token);
+
+        // Guardamos el rol en el estado y localStorage
+        setUserRole(data.role);
+        localStorage.setItem('role', data.role);
+
         setLoginEmail('');
         setLoginPassword('');
       } else {
@@ -95,7 +107,9 @@ function App() {
   // Cerrar Sesión
   const handleLogout = () => {
     setToken(null);
+    setUserRole(null);
     localStorage.removeItem('token');
+    localStorage.removeItem('role');
     alert('Sesión cerrada');
   };
 
@@ -135,7 +149,7 @@ function App() {
         {token ? (
           <div>
             <span style={{ color: '#4CAF50', fontWeight: 'bold' }}>
-              🟢 Sesión Activa (Autenticado con JWT)
+              🟢 Sesión Activa ({userRole === 'admin' ? 'Modo Administrador' : 'Modo Usuario'})
             </span>
             <button onClick={handleLogout} style={{ marginLeft: '15px' }}>
               Cerrar Sesión
@@ -201,25 +215,29 @@ function App() {
       <h3>Lista de Usuarios</h3>
       <table border={1} cellPadding={8} style={{ width: '100%', borderCollapse: 'collapse' }}>
         <thead>
-          <tr>
-            <th>ID</th>
-            <th>Nombre</th>
-            <th>Email</th>
-            <th>Acciones</th>
-          </tr>
-        </thead>
+  <tr>
+    <th>ID</th>
+    <th>Nombre</th>
+    <th>Email</th>
+    {/* Solo mostramos la cabecera Acciones si es ADMIN */}
+    {userRole === 'admin' && <th>Acciones</th>}
+  </tr>
+</thead>
         <tbody>
-          {users.map((u) => (
-            <tr key={u.id}>
-              <td>{u.id}</td>
-              <td>{u.name}</td>
-              <td>{u.email}</td>
-              <td>
-                <button onClick={() => handleDelete(u.id)}>Eliminar</button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
+  {users.map((u) => (
+    <tr key={u.id}>
+      <td>{u.id}</td>
+      <td>{u.name}</td>
+      <td>{u.email}</td>
+      {/* Solo mostramos el botón Eliminar si es ADMIN */}
+      {userRole === 'admin' && (
+        <td>
+          <button onClick={() => handleDelete(u.id)}>Eliminar</button>
+        </td>
+      )}
+    </tr>
+  ))}
+</tbody>
       </table>
     </div>
   );
