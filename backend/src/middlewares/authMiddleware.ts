@@ -21,7 +21,8 @@ export const verifyToken = (req: AuthenticatedRequest, res: Response, next: Next
   }
 
   try {
-    const verified = jwt.verify(token, 'mi_clave_secreta') as TokenPayload;
+    const secret = process.env.JWT_SECRET || 'mi_clave_secreta';
+    const verified = jwt.verify(token, secret) as TokenPayload;
     req.user = verified; // Guardamos los datos del token en la petición
     next();
   } catch (error) {

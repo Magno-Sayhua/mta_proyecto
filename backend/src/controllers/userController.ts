@@ -42,11 +42,11 @@ export const loginUser = async (req: Request, res: Response) => {
       return res.status(401).json({ error: 'Contraseña incorrecta' });
     }
 
-    // Generar el token JWT (válido por 1 hora)
+    // Generar el token JWT (válido por 24 hora)
     const token = jwt.sign(
   { id: user.id, email: user.email, role: user.role },
   'mi_clave_secreta',
-  { expiresIn: '1h' }
+  { expiresIn: '24h' }
   );
 
     res.json({ token, role: user.role, name: user.name });

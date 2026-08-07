@@ -1,83 +1,56 @@
-import { useState, useEffect, type FormEvent } from 'react';
+import { useState, useEffect } from 'react';
 
 interface User {
   id: number;
   name: string;
   email: string;
+  role?: string;
 }
-// Movemos API_URL fuera del componente para que no sea una dependencia reactiva
-const API_URL = 'http://localhost:4000/api/users';
 
-function App() {
+export default function App() {
   const [users, setUsers] = useState<User[]>([]);
 
-  // Campos para Registro / Crear Usuario
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  // Auth State
+  const [token, setToken] = useState<string | null>(localStorage.getItem('token'));
+  const [userName, setUserName] = useState<string | null>(localStorage.getItem('userName'));
+  const [userRole, setUserRole] = useState<string | null>(localStorage.getItem('role'));
 
-  // Campos para Login
+  // UI State
+  const [showLoginForm, setShowLoginForm] = useState(false);
+
+  // Inputs de Registro
+  const [regName, setRegName] = useState('');
+  const [regEmail, setRegEmail] = useState('');
+  const [regPassword, setRegPassword] = useState('');
+
+  // Inputs de Login
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
 
-  // Estado para guardar el token JWT y el rol
-  const [token, setToken] = useState<string | null>(localStorage.getItem('token'));
-  const [userRole, setUserRole] = useState<string | null>(localStorage.getItem('role'));
+  // Estado para Edición
+  const [editingUserId, setEditingUserId] = useState<number | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editEmail, setEditEmail] = useState('');
 
- // Cargar usuarios al montar el componente
-  useEffect(() => {
-    const getUsers = async () => {
-      try {
-        const res = await fetch(API_URL);
-        const data = await res.json();
-        if (Array.isArray(data)) {
-          setUsers(data);
-        }
-      } catch (error) {
-        console.error('Error al obtener usuarios:', error);
-      }
-    };
-
-    getUsers();
-  }, []);
-
-  // Función para recargar la lista cuando registras o eliminas
+  // Cargar Usuarios
   const fetchUsers = () => {
-    fetch(API_URL)
+    fetch('http://localhost:4000/api/users')
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data)) setUsers(data);
       })
-      .catch((error) => console.error('Error:', error));
-  };
-  const handleRegister = async (e: FormEvent) => {
-    e.preventDefault();
-    try {
-      const res = await fetch(API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password }),
-      });
-
-      if (res.ok) {
-        alert('Usuario registrado exitosamente');
-        setName('');
-        setEmail('');
-        setPassword('');
-        fetchUsers();
-      } else {
-        alert('Error al registrar usuario');
-      }
-    } catch (error) {
-      console.error(error);
-    }
+      .catch((error) => console.error('Error al obtener usuarios:', error));
   };
 
-  // Handler para Iniciar Sesión (Login)
-  const handleLogin = async (e: FormEvent) => {
+  useEffect(() => {
+    fetchUsers();
+  }, []);
+
+  // --- HANDLERS DE AUTH ---
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await fetch(`${API_URL}/login`, {
+      const res = await fetch('http://localhost:4000/api/users/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: loginEmail, password: loginPassword }),
@@ -86,161 +59,448 @@ function App() {
       const data = await res.json();
 
       if (res.ok) {
-        alert('¡Inicio de sesión exitoso!');
-        setToken(data.token);
         localStorage.setItem('token', data.token);
-
-        // Guardamos el rol en el estado y localStorage
-        setUserRole(data.role);
+        localStorage.setItem('userName', data.name);
         localStorage.setItem('role', data.role);
+
+        setToken(data.token);
+        setUserName(data.name);
+        setUserRole(data.role);
 
         setLoginEmail('');
         setLoginPassword('');
+        setShowLoginForm(false);
       } else {
-        alert(data.error || 'Credenciales incorrectas');
+        alert(data.error || 'Error al iniciar sesión');
       }
     } catch (error) {
-      console.error('Error en el login:', error);
+      console.error('Error en login:', error);
     }
   };
 
-  // Cerrar Sesión
   const handleLogout = () => {
-    setToken(null);
-    setUserRole(null);
     localStorage.removeItem('token');
+    localStorage.removeItem('userName');
     localStorage.removeItem('role');
-    alert('Sesión cerrada');
+
+    setToken(null);
+    setUserName(null);
+    setUserRole(null);
+    setShowLoginForm(false);
   };
 
-  // Handler para Eliminar Usuario (requiere Token)
-  const handleDelete = async (id: number) => {
-    if (!token) {
-      alert('Debes iniciar sesión para poder eliminar usuarios.');
-      return;
-    }
-
+  // --- HANDLER REGISTRAR USUARIO (Solo Admin) ---
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
     try {
-      const res = await fetch(`${API_URL}/${id}`, {
-        method: 'DELETE',
+      const res = await fetch('http://localhost:4000/api/users', {
+        method: 'POST',
         headers: {
-          'Authorization': `Bearer ${token}`, // Enviamos el JWT
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
         },
+        body: JSON.stringify({ name: regName, email: regEmail, password: regPassword }),
+      });
+
+      const data = await res.json();
+
+      if (res.ok) {
+        setRegName('');
+        setRegEmail('');
+        setRegPassword('');
+        fetchUsers();
+      } else {
+        alert(data.error || 'Error al registrar usuario');
+        if (res.status === 401 || res.status === 403) handleLogout();
+      }
+    } catch (error) {
+      console.error('Error al registrar:', error);
+    }
+  };
+
+  // --- HANDLERS DE EDICIÓN ---
+  const handleStartEdit = (user: User) => {
+    setEditingUserId(user.id);
+    setEditName(user.name);
+    setEditEmail(user.email);
+  };
+
+  const handleCancelEdit = () => {
+    setEditingUserId(null);
+    setEditName('');
+    setEditEmail('');
+  };
+
+  const handleSaveEdit = async (id: number) => {
+    try {
+      const res = await fetch(`http://localhost:4000/api/users/${id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ name: editName, email: editEmail }),
       });
 
       if (res.ok) {
-        alert('Usuario eliminado');
+        setEditingUserId(null);
         fetchUsers();
       } else {
-        const data = await res.json();
-        alert(data.error || 'No tienes autorización para realizar esta acción');
+        const errorData = await res.json();
+        alert(errorData.error || 'Error al actualizar usuario');
+        // Si el token expiro o es inválido, forzamos logout
+        if (res.status === 401 || res.status === 403) handleLogout();
       }
     } catch (error) {
-      console.error(error);
+      console.error('Error en edición:', error);
+    }
+  };
+
+  // --- HANDLER DE ELIMINAR ---
+  const handleDelete = async (id: number) => {
+    if (!confirm('¿Seguro que deseas eliminar este usuario?')) return;
+    try {
+      const res = await fetch(`http://localhost:4000/api/users/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (res.ok) {
+        fetchUsers();
+      } else {
+        const errorData = await res.json();
+        alert(errorData.error || 'Error al eliminar usuario');
+        if (res.status === 401 || res.status === 403) handleLogout();
+      }
+    } catch (error) {
+      console.error('Error al eliminar:', error);
     }
   };
 
   return (
-    <div style={{ padding: '20px', fontFamily: 'sans-serif', maxWidth: '800px', margin: '0 auto' }}>
-      <h2>Gestión de Usuarios (CRUD + Auth)</h2>
-
-      {/* Sección de Autenticación / Login */}
-      <div style={{ marginBottom: '30px', padding: '15px', border: '1px solid #444', borderRadius: '8px' }}>
+    <div style={{ background: '#13131d', color: '#fff', minHeight: '100vh', padding: '2rem', position: 'relative' }}>
+      
+      {/* BARRA SUPERIOR EXTREMO DERECHO */}
+      <div
+        style={{
+          position: 'absolute',
+          top: '1.5rem',
+          right: '2rem',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '12px',
+        }}
+      >
         {token ? (
-          <div>
-            <span style={{ color: '#4CAF50', fontWeight: 'bold' }}>
-              🟢 Sesión Activa ({userRole === 'admin' ? 'Modo Administrador' : 'Modo Usuario'})
+          <>
+            <span
+              style={{
+                background: userRole === 'admin' ? '#a7f3d0' : '#e0e7ff',
+                color: userRole === 'admin' ? '#065f46' : '#3730a3',
+                padding: '6px 12px',
+                borderRadius: '20px',
+                fontWeight: 'bold',
+                fontSize: '0.85rem',
+              }}
+            >
+              🟢 {userRole === 'admin' ? 'Modo Administrador' : 'Usuario'}
             </span>
-            <button onClick={handleLogout} style={{ marginLeft: '15px' }}>
+            <span style={{ fontWeight: '600', color: '#cbd5e1', fontSize: '0.95rem' }}>
+              👤 {userName}
+            </span>
+            <button
+              onClick={handleLogout}
+              style={{
+                background: '#f87171',
+                color: '#fff',
+                border: 'none',
+                padding: '6px 14px',
+                borderRadius: '6px',
+                cursor: 'pointer',
+                fontWeight: 'bold',
+                fontSize: '0.85rem',
+              }}
+            >
               Cerrar Sesión
             </button>
-          </div>
+          </>
         ) : (
-          <form onSubmit={handleLogin}>
-            <h3>Iniciar Sesión</h3>
-            <input
-              type="email"
-              placeholder="Email"
-              value={loginEmail}
-              onChange={(e) => setLoginEmail(e.target.value)}
-              required
-            />
-            <input
-              type="password"
-              placeholder="Contraseña"
-              value={loginPassword}
-              onChange={(e) => setLoginPassword(e.target.value)}
-              required
-              style={{ marginLeft: '10px' }}
-            />
-            <button type="submit" style={{ marginLeft: '10px' }}>
-              Ingresar
-            </button>
-          </form>
+          <button
+            onClick={() => setShowLoginForm(!showLoginForm)}
+            style={{
+              background: '#818cf8',
+              color: '#fff',
+              border: 'none',
+              padding: '8px 18px',
+              borderRadius: '6px',
+              cursor: 'pointer',
+              fontWeight: 'bold',
+              fontSize: '0.9rem',
+            }}
+          >
+            {showLoginForm ? 'Cancelar' : 'Iniciar Sesión'}
+          </button>
         )}
       </div>
 
-      {/* Formulario para Registrar Nuevo Usuario */}
-      <form onSubmit={handleRegister} style={{ marginBottom: '30px' }}>
-        <h3>Registrar Usuario</h3>
-        <input
-          type="text"
-          placeholder="Nombre"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-        />
-        <input
-          type="email"
-          placeholder="Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-          style={{ marginLeft: '10px' }}
-        />
-        <input
-          type="password"
-          placeholder="Contraseña"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-          style={{ marginLeft: '10px' }}
-        />
-        <button type="submit" style={{ marginLeft: '10px' }}>
-          Guardar
-        </button>
-      </form>
+      <header style={{ maxWidth: '800px', margin: '2rem auto 2rem auto' }}>
+        <h1 style={{ textAlign: 'center', fontSize: '2.5rem', marginBottom: '1.5rem' }}>
+          Gestión de Usuarios
+        </h1>
+      </header>
 
-      {/* Tabla de Usuarios */}
-      <h3>Lista de Usuarios</h3>
-      <table border={1} cellPadding={8} style={{ width: '100%', borderCollapse: 'collapse' }}>
-        <thead>
-  <tr>
-    <th>ID</th>
-    <th>Nombre</th>
-    <th>Email</th>
-    {/* Solo mostramos la cabecera Acciones si es ADMIN */}
-    {userRole === 'admin' && <th>Acciones</th>}
+      <main style={{ maxWidth: '800px', margin: '0 auto' }}>
+        
+        {/* FORMULARIO DE LOGIN */}
+        {!token && showLoginForm && (
+          <div
+            style={{
+              background: '#1c1c2b',
+              padding: '2rem',
+              borderRadius: '12px',
+              marginBottom: '2rem',
+              boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.5)',
+            }}
+          >
+            <h2 style={{ textAlign: 'center', marginBottom: '1.5rem' }}>Iniciar Sesión</h2>
+            <form
+              onSubmit={handleLogin}
+              style={{ display: 'flex', flexDirection: 'column', gap: '1rem', maxWidth: '400px', margin: '0 auto' }}
+            >
+              <input
+                type="email"
+                placeholder="Correo electrónico"
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                required
+                style={{
+                  padding: '10px 14px',
+                  borderRadius: '6px',
+                  border: '1px solid #334155',
+                  background: '#0f172a',
+                  color: '#fff',
+                }}
+              />
+              <input
+                type="password"
+                placeholder="Contraseña"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                required
+                style={{
+                  padding: '10px 14px',
+                  borderRadius: '6px',
+                  border: '1px solid #334155',
+                  background: '#0f172a',
+                  color: '#fff',
+                }}
+              />
+              <button
+                type="submit"
+                style={{
+                  background: '#3b82f6',
+                  color: '#fff',
+                  border: 'none',
+                  padding: '10px',
+                  borderRadius: '6px',
+                  fontWeight: 'bold',
+                  cursor: 'pointer',
+                  marginTop: '0.5rem',
+                }}
+              >
+                Ingresar
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* REGISTRO DE USUARIO (SOLO VISIBLE PARA ADMINS) */}
+        {token && userRole === 'admin' && (
+          <div
+            style={{
+              background: '#1c1c2b',
+              padding: '1.5rem',
+              borderRadius: '12px',
+              marginBottom: '2rem',
+            }}
+          >
+            <h2 style={{ textAlign: 'center', marginBottom: '1rem', fontSize: '1.25rem' }}>
+              Registrar Nuevo Usuario
+            </h2>
+            <form
+              onSubmit={handleRegister}
+              style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}
+            >
+              <input
+                type="text"
+                placeholder="Nombre"
+                value={regName}
+                onChange={(e) => setRegName(e.target.value)}
+                required
+                style={{
+                  padding: '8px 12px',
+                  borderRadius: '6px',
+                  border: '1px solid #334155',
+                  background: '#0f172a',
+                  color: '#fff',
+                  flex: '1',
+                  minWidth: '150px',
+                }}
+              />
+              <input
+                type="email"
+                placeholder="Email"
+                value={regEmail}
+                onChange={(e) => setRegEmail(e.target.value)}
+                required
+                style={{
+                  padding: '8px 12px',
+                  borderRadius: '6px',
+                  border: '1px solid #334155',
+                  background: '#0f172a',
+                  color: '#fff',
+                  flex: '1',
+                  minWidth: '180px',
+                }}
+              />
+              <input
+                type="password"
+                placeholder="Contraseña"
+                value={regPassword}
+                onChange={(e) => setRegPassword(e.target.value)}
+                required
+                style={{
+                  padding: '8px 12px',
+                  borderRadius: '6px',
+                  border: '1px solid #334155',
+                  background: '#0f172a',
+                  color: '#fff',
+                  flex: '1',
+                  minWidth: '150px',
+                }}
+              />
+              <button
+                type="submit"
+                style={{
+                  background: '#86efac',
+                  color: '#064e3b',
+                  border: 'none',
+                  padding: '8px 20px',
+                  borderRadius: '6px',
+                  fontWeight: 'bold',
+                  cursor: 'pointer',
+                }}
+              >
+                Guardar
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* TABLA DE USUARIOS */}
+        <div style={{ background: '#1c1c2b', borderRadius: '12px', padding: '1.5rem' }}>
+          <h2 style={{ textAlign: 'center', marginBottom: '1.5rem' }}>Lista de Usuarios</h2>
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            {/* Encabezado de la tabla */}
+<thead>
+  <tr style={{ borderBottom: '1px solid #334155', textAlign: 'center' }}>
+    <th style={{ padding: '10px' }}>ID</th>
+    <th style={{ padding: '10px' }}>Nombre</th>
+    <th style={{ padding: '10px' }}>Email</th>
+    {/* Mostramos la columna 'Acciones' si hay usuario con sesión iniciada */}
+    {token && <th style={{ padding: '10px' }}>Acciones</th>}
   </tr>
 </thead>
-        <tbody>
-  {users.map((u) => (
-    <tr key={u.id}>
-      <td>{u.id}</td>
-      <td>{u.name}</td>
-      <td>{u.email}</td>
-      {/* Solo mostramos el botón Eliminar si es ADMIN */}
-      {userRole === 'admin' && (
-        <td>
-          <button onClick={() => handleDelete(u.id)}>Eliminar</button>
-        </td>
-      )}
-    </tr>
-  ))}
+<tbody>
+  {users.map((u) => {
+    // Verificamos si este elemento de la fila le pertenece al usuario logueado
+    // Necesitamos tener guardado 'userId' en el estado o compararlo
+    const isSelf = u.name === userName; // O comparando por ID si lo guardas en localStorage
+
+    return (
+      <tr key={u.id} style={{ borderBottom: '1px solid #1e293b', textAlign: 'center' }}>
+        <td style={{ padding: '12px 10px' }}>{u.id}</td>
+
+        {editingUserId === u.id ? (
+          <>
+            <td style={{ padding: '12px 10px' }}>
+              <input
+                type="text"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                style={{ padding: '6px 10px', borderRadius: '4px', background: '#0f172a', color: '#fff' }}
+              />
+            </td>
+            <td style={{ padding: '12px 10px' }}>
+              <input
+                type="email"
+                value={editEmail}
+                onChange={(e) => setEditEmail(e.target.value)}
+                style={{ padding: '6px 10px', borderRadius: '4px', background: '#0f172a', color: '#fff' }}
+              />
+            </td>
+            <td style={{ padding: '12px 10px' }}>
+              <button onClick={() => handleSaveEdit(u.id)} style={{ background: '#22c55e', color: '#fff', padding: '5px 10px', borderRadius: '4px', marginRight: '6px' }}>
+                Guardar
+              </button>
+              <button onClick={handleCancelEdit} style={{ background: '#64748b', color: '#fff', padding: '5px 10px', borderRadius: '4px' }}>
+                Cancelar
+              </button>
+            </td>
+          </>
+        ) : (
+          <>
+            <td style={{ padding: '12px 10px' }}>{u.name}</td>
+            <td style={{ padding: '12px 10px' }}>{u.email}</td>
+
+            {/* SECCIÓN DE ACCIONES */}
+            {token && (
+              <td style={{ padding: '12px 10px' }}>
+                {/* Puede editar si es Admin O si es su propia fila */}
+                {(userRole === 'admin' || isSelf) && (
+                  <button
+                    onClick={() => handleStartEdit(u)}
+                    style={{
+                      background: '#f59e0b',
+                      color: '#fff',
+                      border: 'none',
+                      padding: '5px 10px',
+                      borderRadius: '4px',
+                      marginRight: '6px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Editar
+                  </button>
+                )}
+
+                {/* SOLO EL ADMIN PUEDE ELIMINAR */}
+                {userRole === 'admin' && (
+                  <button
+                    onClick={() => handleDelete(u.id)}
+                    style={{
+                      background: '#ef4444',
+                      color: '#fff',
+                      border: 'none',
+                      padding: '5px 10px',
+                      borderRadius: '4px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Eliminar
+                  </button>
+                )}
+              </td>
+            )}
+          </>
+        )}
+      </tr>
+    );
+  })}
 </tbody>
-      </table>
+          </table>
+        </div>
+      </main>
     </div>
   );
 }
-
-export default App;
