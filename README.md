@@ -4,7 +4,7 @@ Aplicación web para la gestión de usuarios con autenticación JWT, control de 
 
 ---
 
-## 🛠️ Tecnologías Utilizadas
+## Tecnologías Utilizadas
 
 * **Frontend:** React, TypeScript, Vite
 * **Backend:** Node.js, Express, TypeScript
