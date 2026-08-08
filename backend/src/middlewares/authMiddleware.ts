@@ -7,7 +7,7 @@ interface TokenPayload {
   role: string;
 }
 
-// Extendemos la interfaz Request para adjuntar el usuario
+// Interfaz Request para adjuntar el usuario
 export interface AuthenticatedRequest extends Request {
   user?: TokenPayload;
 }
@@ -30,7 +30,7 @@ export const verifyToken = (req: AuthenticatedRequest, res: Response, next: Next
   }
 };
 
-// 🛡️ Middleware para verificar si es Admin
+// Middleware para verificar si es Admin
 export const requireAdmin = (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
   if (req.user?.role !== 'admin') {
     return res.status(403).json({ error: 'Acceso denegado: Requiere permisos de Administrador' });

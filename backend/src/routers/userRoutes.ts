@@ -9,7 +9,7 @@ import { verifyToken, requireAdmin, AuthenticatedRequest } from '../middlewares/
 const router = Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'mi_clave_secreta';
 
-// 1. Obtener todos los usuarios (GET /api/users)
+// Obtener todos los usuarios (GET /api/users)
 router.get('/', async (_req: Request, res: Response) => {
   try {
     const allUsers = await db
@@ -21,7 +21,7 @@ router.get('/', async (_req: Request, res: Response) => {
   }
 });
 
-// 2. Registrar usuario (POST /api/users) - Se puede agregar requireAdmin si solo admins crean cuentas
+// Registrar usuario (POST /api/users)
 router.post('/', async (req: Request, res: Response) => {
   const { name, email, password } = req.body;
   try {
@@ -37,7 +37,7 @@ router.post('/', async (req: Request, res: Response) => {
   }
 });
 
-// 3. Login de usuario (POST /api/users/login)
+// Login de usuario (POST /api/users/login)
 router.post('/login', async (req: Request, res: Response) => {
   const { email, password } = req.body;
   try {
@@ -65,20 +65,20 @@ router.post('/login', async (req: Request, res: Response) => {
   }
 });
 
-// 4. Actualizar usuario (PUT /api/users/:id)
+// Actualizar usuario (PUT /api/users/:id)
 router.put('/:id', verifyToken, async (req: AuthenticatedRequest, res: Response) => {
   const idToUpdate = Number(req.params.id);
-  const { name, email, password } = req.body; // <-- Recibimos password (opcional)
+  const { name, email, password } = req.body;
 
   if (req.user?.role !== 'admin' && req.user?.id !== idToUpdate) {
     return res.status(403).json({ error: 'Acceso denegado: Solo puedes editar tu propio perfil' });
   }
 
   try {
-    // Armamos el objeto con los campos básicos
+    // Objeto con los campos básicos
     const updateData: { name: string; email: string; password?: string } = { name, email };
 
-    // Si enviaron una nueva contraseña (no vacía), la encriptamos
+    // Encriptar contraseña
     if (password && password.trim() !== '') {
       updateData.password = await bcrypt.hash(password, 10);
     }

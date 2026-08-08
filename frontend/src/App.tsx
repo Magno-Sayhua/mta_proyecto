@@ -47,7 +47,7 @@ export default function App() {
     fetchUsers();
   }, []);
 
-  // --- HANDLERS DE AUTH ---
+  // HANDLERS DE AUTH
   const handleLogin = async (e: React.FormEvent) => {
   e.preventDefault();
   try {
@@ -63,7 +63,7 @@ export default function App() {
       localStorage.setItem('token', data.token);
       localStorage.setItem('userName', data.name);
       localStorage.setItem('role', data.role);
-      localStorage.setItem('userId', data.id); // <-- GUARDAMOS EL ID
+      localStorage.setItem('userId', data.id);
 
       setToken(data.token);
       setUserName(data.name);
@@ -91,7 +91,7 @@ export default function App() {
     setShowLoginForm(false);
   };
 
-  // --- HANDLER REGISTRAR USUARIO (Solo Admin) ---
+  // HANDLER REGISTRAR USUARIO (Solo Admin)
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -120,7 +120,7 @@ export default function App() {
     }
   };
 
-  // --- HANDLERS DE EDICIÓN ---
+  // HANDLERS DE EDICIÓN
   const handleStartEdit = (user: User) => {
     setEditingUserId(user.id);
     setEditName(user.name);
@@ -143,7 +143,6 @@ export default function App() {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
       },
-      // Enviamos la contraseña opcional en el body
     body: JSON.stringify({
     name: editName,
     email: editEmail,
@@ -170,7 +169,7 @@ export default function App() {
   }
   };
 
-  // --- HANDLER DE ELIMINAR ---
+  // HANDLER DE ELIMINAR
   const handleDelete = async (id: number) => {
     if (!confirm('¿Seguro que deseas eliminar este usuario?')) return;
     try {
@@ -194,7 +193,6 @@ export default function App() {
   return (
     <div style={{ background: '#13131d', color: '#fff', minHeight: '100vh', padding: '2rem', position: 'relative' }}>
       
-      {/* BARRA SUPERIOR EXTREMO DERECHO */}
       <div
         style={{
           position: 'absolute',
@@ -422,14 +420,11 @@ export default function App() {
     <th style={{ padding: '10px' }}>ID</th>
     <th style={{ padding: '10px' }}>Nombre</th>
     <th style={{ padding: '10px' }}>Email</th>
-    {/* Mostramos la columna 'Acciones' si hay usuario con sesión iniciada */}
     {token && <th style={{ padding: '10px' }}>Acciones</th>}
   </tr>
 </thead>
 <tbody>
   {users.map((u) => {
-    // Verificamos si este elemento de la fila le pertenece al usuario logueado
-    // Necesitamos tener guardado 'userId' en el estado o compararlo
     const isSelf = u.id === Number(localStorage.getItem('userId'));
     // Espacio entra las filas de las tablas
     return (
@@ -487,7 +482,7 @@ export default function App() {
             {/* SECCIÓN DE ACCIONES */}
             {token && (
               <td style={{ padding: '12px 10px' }}>
-                {/* Puede editar si es Admin O si es su propia fila */}
+                {/* Puede editar si es Admin o si es su propia fila */}
                 {(userRole === 'admin' || isSelf) && (
                   <button
                     onClick={() => handleStartEdit(u)}
@@ -505,7 +500,7 @@ export default function App() {
                   </button>
                 )}
 
-                {/* SOLO EL ADMIN PUEDE ELIMINAR */}
+                {/* Solo el admin puede eliminar */}
                 {userRole === 'admin' && (
                   <button
                     onClick={() => handleDelete(u.id)}
