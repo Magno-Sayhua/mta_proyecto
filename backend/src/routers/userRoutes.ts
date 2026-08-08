@@ -66,21 +66,26 @@ router.post('/login', async (req: Request, res: Response) => {
 });
 
 // 4. Actualizar usuario (PUT /api/users/:id)
-// Usamos AuthenticatedRequest para leer req.user
 router.put('/:id', verifyToken, async (req: AuthenticatedRequest, res: Response) => {
   const idToUpdate = Number(req.params.id);
-  const { name, email } = req.body;
+  const { name, email, password } = req.body; // <-- Recibimos password (opcional)
 
-  // CONTROL DE PERMISOS:
-  // Si NO es admin Y tampoco coincide con el ID que intenta editar, denegamos el acceso.
   if (req.user?.role !== 'admin' && req.user?.id !== idToUpdate) {
     return res.status(403).json({ error: 'Acceso denegado: Solo puedes editar tu propio perfil' });
   }
 
   try {
+    // Armamos el objeto con los campos básicos
+    const updateData: { name: string; email: string; password?: string } = { name, email };
+
+    // Si enviaron una nueva contraseña (no vacía), la encriptamos
+    if (password && password.trim() !== '') {
+      updateData.password = await bcrypt.hash(password, 10);
+    }
+
     const updatedUsers = await db
       .update(users)
-      .set({ name, email })
+      .set(updateData)
       .where(eq(users.id, idToUpdate))
       .returning({ id: users.id, name: users.name, email: users.email, role: users.role });
 
@@ -91,20 +96,6 @@ router.put('/:id', verifyToken, async (req: AuthenticatedRequest, res: Response)
     res.json({ message: 'Usuario actualizado correctamente', user: updatedUsers[0] });
   } catch (_error) {
     res.status(500).json({ error: 'Error al actualizar usuario' });
-  }
-});
-
-// 5. Eliminar usuario (DELETE /api/users/:id) - SOLO ADMINS
-router.delete('/:id', verifyToken, requireAdmin, async (req: Request, res: Response) => {
-  const id = Number(req.params.id);
-  try {
-    const deletedUsers = await db.delete(users).where(eq(users.id, id)).returning();
-    if (deletedUsers.length === 0) {
-      return res.status(404).json({ error: 'Usuario no encontrado' });
-    }
-    res.json({ message: 'Usuario eliminado correctamente' });
-  } catch (_error) {
-    res.status(500).json({ error: 'Error al eliminar usuario' });
   }
 });
 

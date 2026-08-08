@@ -31,6 +31,7 @@ export default function App() {
   const [editingUserId, setEditingUserId] = useState<number | null>(null);
   const [editName, setEditName] = useState('');
   const [editEmail, setEditEmail] = useState('');
+  const [editPassword, setEditPassword] = useState('');
 
   // Cargar Usuarios
   const fetchUsers = () => {
@@ -48,35 +49,36 @@ export default function App() {
 
   // --- HANDLERS DE AUTH ---
   const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      const res = await fetch('http://localhost:4000/api/users/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: loginEmail, password: loginPassword }),
-      });
+  e.preventDefault();
+  try {
+    const res = await fetch('http://localhost:4000/api/users/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: loginEmail, password: loginPassword }),
+    });
 
-      const data = await res.json();
+    const data = await res.json();
 
-      if (res.ok) {
-        localStorage.setItem('token', data.token);
-        localStorage.setItem('userName', data.name);
-        localStorage.setItem('role', data.role);
+    if (res.ok) {
+      localStorage.setItem('token', data.token);
+      localStorage.setItem('userName', data.name);
+      localStorage.setItem('role', data.role);
+      localStorage.setItem('userId', data.id); // <-- GUARDAMOS EL ID
 
-        setToken(data.token);
-        setUserName(data.name);
-        setUserRole(data.role);
+      setToken(data.token);
+      setUserName(data.name);
+      setUserRole(data.role);
 
-        setLoginEmail('');
-        setLoginPassword('');
-        setShowLoginForm(false);
-      } else {
-        alert(data.error || 'Error al iniciar sesión');
-      }
-    } catch (error) {
-      console.error('Error en login:', error);
+      setLoginEmail('');
+      setLoginPassword('');
+      setShowLoginForm(false);
+    } else {
+      alert(data.error || 'Error al iniciar sesión');
     }
-  };
+  } catch (error) {
+    console.error('Error en login:', error);
+  }
+};
 
   const handleLogout = () => {
     localStorage.removeItem('token');
@@ -123,37 +125,49 @@ export default function App() {
     setEditingUserId(user.id);
     setEditName(user.name);
     setEditEmail(user.email);
+    setEditPassword('');
   };
 
   const handleCancelEdit = () => {
     setEditingUserId(null);
     setEditName('');
     setEditEmail('');
+    setEditPassword('');
   };
 
   const handleSaveEdit = async (id: number) => {
-    try {
-      const res = await fetch(`http://localhost:4000/api/users/${id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ name: editName, email: editEmail }),
-      });
+  try {
+    const res = await fetch(`http://localhost:4000/api/users/${id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      // Enviamos la contraseña opcional en el body
+    body: JSON.stringify({
+    name: editName,
+    email: editEmail,
+    password: editPassword,
+     }),
+    });
 
-      if (res.ok) {
-        setEditingUserId(null);
-        fetchUsers();
-      } else {
-        const errorData = await res.json();
-        alert(errorData.error || 'Error al actualizar usuario');
-        // Si el token expiro o es inválido, forzamos logout
-        if (res.status === 401 || res.status === 403) handleLogout();
+    if (res.ok) {
+      setEditingUserId(null);
+      setEditPassword('');
+
+      if (id === Number(localStorage.getItem('userId'))) {
+        localStorage.setItem('userName', editName);
+        setUserName(editName);
       }
-    } catch (error) {
-      console.error('Error en edición:', error);
+
+      fetchUsers();
+    } else {
+      const errorData = await res.json();
+      alert(errorData.error || 'Error al actualizar usuario');
     }
+  } catch (error) {
+    console.error('Error en edición:', error);
+  }
   };
 
   // --- HANDLER DE ELIMINAR ---
@@ -242,6 +256,7 @@ export default function App() {
           </button>
         )}
       </div>
+      <br></br>
 
       <header style={{ maxWidth: '800px', margin: '2rem auto 2rem auto' }}>
         <h1 style={{ textAlign: 'center', fontSize: '2.5rem', marginBottom: '1.5rem' }}>
@@ -398,7 +413,7 @@ export default function App() {
         )}
 
         {/* TABLA DE USUARIOS */}
-        <div style={{ background: '#1c1c2b', borderRadius: '12px', padding: '1.5rem' }}>
+        <div style={{ background: '#1c1c2b', borderRadius: '12px', padding: '0.4rem' }}>
           <h2 style={{ textAlign: 'center', marginBottom: '1.5rem' }}>Lista de Usuarios</h2>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             {/* Encabezado de la tabla */}
@@ -415,40 +430,56 @@ export default function App() {
   {users.map((u) => {
     // Verificamos si este elemento de la fila le pertenece al usuario logueado
     // Necesitamos tener guardado 'userId' en el estado o compararlo
-    const isSelf = u.name === userName; // O comparando por ID si lo guardas en localStorage
-
+    const isSelf = u.id === Number(localStorage.getItem('userId'));
+    // Espacio entra las filas de las tablas
     return (
       <tr key={u.id} style={{ borderBottom: '1px solid #1e293b', textAlign: 'center' }}>
-        <td style={{ padding: '12px 10px' }}>{u.id}</td>
+        <td style={{ padding: '18px 10px' }}>{u.id}</td> 
 
         {editingUserId === u.id ? (
-          <>
-            <td style={{ padding: '12px 10px' }}>
-              <input
-                type="text"
-                value={editName}
-                onChange={(e) => setEditName(e.target.value)}
-                style={{ padding: '6px 10px', borderRadius: '4px', background: '#0f172a', color: '#fff' }}
-              />
-            </td>
-            <td style={{ padding: '12px 10px' }}>
-              <input
-                type="email"
-                value={editEmail}
-                onChange={(e) => setEditEmail(e.target.value)}
-                style={{ padding: '6px 10px', borderRadius: '4px', background: '#0f172a', color: '#fff' }}
-              />
-            </td>
-            <td style={{ padding: '12px 10px' }}>
-              <button onClick={() => handleSaveEdit(u.id)} style={{ background: '#22c55e', color: '#fff', padding: '5px 10px', borderRadius: '4px', marginRight: '6px' }}>
-                Guardar
-              </button>
-              <button onClick={handleCancelEdit} style={{ background: '#64748b', color: '#fff', padding: '5px 10px', borderRadius: '4px' }}>
-                Cancelar
-              </button>
-            </td>
-          </>
-        ) : (
+  <>
+    {/* Campo Nombre */}
+    <td style={{ padding: '12px 10px' }}>
+      <input
+        type="text"
+        value={editName}
+        onChange={(e) => setEditName(e.target.value)}
+        style={{ padding: '6px 10px', borderRadius: '4px', background: '#0f172a', color: '#ffffff' }}
+      />
+    </td>
+
+    {/* Campo Email */}
+    <td style={{ padding: '12px 10px' }}>
+      <input
+        type="email"
+        value={editEmail}
+        onChange={(e) => setEditEmail(e.target.value)}
+        style={{ padding: '6px 10px', borderRadius: '4px', background: '#0f172a', color: '#fff' }}
+      />
+    </td>
+
+    {/* Campo Contraseña (Opcional) */}
+    <td style={{ padding: '12px 10px' }}>
+      <input
+        type="password"
+        placeholder="Nueva clave (opcional)"
+        value={editPassword}
+        onChange={(e) => setEditPassword(e.target.value)}
+        style={{ padding: '6px 10px', borderRadius: '4px', background: '#0f172a', color: '#fff' }}
+      />
+    </td>
+
+    {/* Botones de Acción */}
+    <td style={{ padding: '20px 15px' }}>
+      <button onClick={() => handleSaveEdit(u.id)} style={{ background: '#22c55e', color: '#fff', padding: '5px 12px' , borderRadius: '5px', marginRight: '6px' }}>
+        Guardar
+      </button>
+      <button onClick={handleCancelEdit} style={{ background: '#64748b', color: '#fff', padding: '5px 10px', marginTop: '7px' , borderRadius: '5px', marginRight: '6px' }}>
+        Cancelar
+      </button>
+    </td>
+  </>
+) : (
           <>
             <td style={{ padding: '12px 10px' }}>{u.name}</td>
             <td style={{ padding: '12px 10px' }}>{u.email}</td>
